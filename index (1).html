@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Factory Line Simulator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a0d18);--ink:light-dark(#0b1020,#e8ecff);--mute:light-dark(#5a6386,#98a2c8);--pale:light-dark(#eef2ff,#131a33);--line:light-dark(#c9d3f5,#28335a);--cob:light-dark(#1240e0,#6a8bff);--busy:light-dark(#1240e0,#6a8bff);--blk:light-dark(#e2720b,#ff9a3c);--stv:light-dark(#b3bbd3,#4a5478);--down:light-dark(#d7263d,#ff5468);--ok:light-dark(#0d8a5a,#3fd49a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.num{font-family:"Space Grotesk",Inter,sans-serif}
+.strip{background:var(--cob);color:#fff;padding:20px max(5vw,16px) 18px}
+.strip h1{margin:0;font-size:clamp(28px,4vw,44px);line-height:1.05;font-weight:600;text-wrap:balance}
+.strip p{margin:6px 0 0;max-width:68ch;opacity:.9}
+.band{padding:clamp(18px,3vw,36px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.fig{position:relative;min-height:300px;background:var(--pale);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.fig>canvas{position:absolute;inset:0;width:100%;height:100%}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0 0}
+button,select,input{font:inherit;font-size:16px;color:var(--ink)}
+button,select{min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--bg);cursor:pointer}
+button.pri{background:var(--cob);border-color:var(--cob);color:#fff;font-weight:600}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--cob);outline-offset:2px}
+.clock{margin-left:auto;font-family:"Space Grotesk";font-size:18px;white-space:nowrap}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:14px;color:var(--mute);margin-top:10px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.kpi{background:var(--bg);padding:14px 16px}
+.kpi .l{font-size:13px;color:var(--mute)}
+.kpi .num{font-size:30px;font-weight:600;line-height:1.1;white-space:nowrap}
+.kpi .s{font-size:13px;color:var(--mute)}
+.insight{margin-top:14px;padding:14px 16px;border-left:4px solid var(--cob);background:var(--pale);border-radius:0 8px 8px 0}
+.grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:28px}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+h2{font-size:22px;margin:0 0 10px;font-weight:600}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:left;font-weight:600;font-size:13px;color:var(--mute);padding:6px 6px;border-bottom:1px solid var(--line)}
+td{padding:6px;border-bottom:1px solid var(--line)}
+td input{width:76px;min-height:40px;padding:0 8px;border:1px solid var(--line);border-radius:6px;background:var(--bg);text-align:right}
+.g2{display:flex;flex-wrap:wrap;gap:16px;margin-top:14px}
+.g2 label{display:flex;flex-direction:column;font-size:13px;color:var(--mute);gap:4px}
+.g2 input{width:110px;min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+.util .row{display:grid;grid-template-columns:120px minmax(0,1fr) 48px;gap:10px;align-items:center;margin:8px 0;font-size:14px}
+.util .track{display:flex;height:22px;border-radius:5px;overflow:hidden;background:var(--pale)}
+.util .track span{height:100%}
+.util .pct{text-align:right;font-family:"Space Grotesk";white-space:nowrap}
+.util .bn{color:var(--down);font-weight:600}
+.spark{height:120px;margin-top:16px}
+.note{font-size:13px;color:var(--mute);margin-top:12px}
+.learn{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:20px}
+.learn h3{font-family:"Space Grotesk";font-size:18px;margin:0 0 4px}
+.learn p{margin:0;color:var(--mute);font-size:15px}
+#sw{position:absolute;visibility:hidden}
+@media(max-width:600px){table{font-size:13px}td input{width:60px}.util .row{grid-template-columns:90px minmax(0,1fr) 42px}.clock{margin-left:0;width:100%}}
+</style>
+</head>
+<body>
+<header class="strip"><div class="wrap">
+<h1>Automated Factory Line Simulator</h1>
+<p>Six robotic stations, conveyor buffers, random breakdowns. Change cycle times, reliability and buffer sizes, then watch where the bottleneck moves and what it does to output.</p>
+</div></header>
+
+<section class="band"><div class="wrap">
+<div class="fig" id="fig"><canvas id="cv" aria-label="Animated production line"></canvas></div>
+<div class="legend"><span><i style="background:var(--busy)"></i>Working</span><span><i style="background:var(--blk)"></i>Blocked (output buffer full)</span><span><i style="background:var(--stv)"></i>Starved (no parts)</span><span><i style="background:var(--down)"></i>Broken down</span></div>
+<div class="bar">
+<button class="pri" id="play">Pause</button>
+<select id="spd" aria-label="Simulation speed"><option value="10">10× speed</option><option value="60" selected>60× speed</option><option value="300">300× speed</option><option value="1200">1200× speed</option></select>
+<select id="preset" aria-label="Scenario"><option value="balanced">Scenario: Balanced line</option><option value="bottleneck">Scenario: Slow robot weld</option><option value="unreliable">Scenario: Unreliable CNC</option><option value="lean">Scenario: Unreliable CNC, tiny buffers</option><option value="buffered">Scenario: Unreliable CNC, big buffers</option></select>
+<button id="reset">Reset stats</button>
+<span class="clock" id="clock">Shift time 0:00</span>
+</div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+<div class="kpis" id="kpis"></div>
+<div class="insight" id="insight">Running…</div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap grid">
+<div>
+<h2>Station settings</h2>
+<table><thead><tr><th>Station</th><th>Cycle (s)</th><th>MTBF (min)</th><th>MTTR (min)</th></tr></thead><tbody id="tb"></tbody></table>
+<div class="g2">
+<label for="buf">Buffer size (parts)<input id="buf" type="number" min="1" max="30"></label>
+<label for="def">Inspection defect rate (%)<input id="def" type="number" min="0" max="50" step="0.5"></label>
+</div>
+<p class="note">MTBF = mean time between failures, MTTR = mean time to repair. Changes apply live; press Reset stats to measure the new setup cleanly.</p>
+</div>
+<div class="util">
+<h2>Where each station spends its time</h2>
+<div id="util"></div>
+<div class="fig spark" id="sfig"><svg id="sp"></svg></div>
+<p class="note">Line above: parts shipped per hour, one point per simulated hour.</p>
+</div>
+</div></section>
+
+<section class="band" style="background:var(--pale)"><div class="wrap">
+<h2>What this demonstrates</h2>
+<div class="learn">
+<div><h3>Theory of Constraints</h3><p>The line can only ship as fast as its slowest effective station. Speeding up anything else just moves parts into a queue.</p></div>
+<div><h3>Availability</h3><p>Effective rate = (1 / cycle time) × MTBF / (MTBF + MTTR). A fast machine that breaks a lot can be the real bottleneck.</p></div>
+<div><h3>Buffers decouple stations</h3><p>Compare the tiny vs big buffer scenarios: buffers absorb breakdowns and protect output, but raise WIP and flow time.</p></div>
+<div><h3>Little's Law</h3><p>WIP = throughput × flow time. The simulator measures all three, so you can check the law holds on your own line.</p></div>
+</div>
+</div></section>
+<span id="sw"></span>
+
+<script>
+{
+const NAMES=["Saw cut","CNC machining","Robot weld","Assembly","Vision inspection","Packaging"];
+const N=NAMES.length,INSP=4,DT=0.5;
+const PRE={
+ balanced:{buf:5,def:2,st:[[40,600,6],[42,600,6],[41,600,6],[40,600,6],[38,900,4],[39,900,4]]},
+ bottleneck:{buf:5,def:2,st:[[40,600,6],[42,600,6],[58,600,6],[40,600,6],[38,900,4],[39,900,4]]},
+ unreliable:{buf:5,def:2,st:[[40,600,6],[30,45,15],[41,600,6],[40,600,6],[38,900,4],[39,900,4]]},
+ lean:{buf:1,def:2,st:[[40,600,6],[30,45,15],[41,600,6],[40,600,6],[38,900,4],[39,900,4]]},
+ buffered:{buf:15,def:2,st:[[40,600,6],[30,45,15],[41,600,6],[40,600,6],[38,900,4],[39,900,4]]}
+};
+let S=[],B=[],buf=5,def=2,t=0,shipped=0,scrap=0,flowSum=0,flowN=0,wipInt=0,hist=[],lastHr=0,lastShip=0,running=true,speed=60;
+const $=id=>document.getElementById(id);
+const expo=m=>-Math.log(1-Math.random())*m;
+
+function load(name){
+ const p=PRE[name];buf=p.buf;def=p.def;
+ S=p.st.map((a,i)=>({name:NAMES[i],ct:a[0],mtbf:a[1],mttr:a[2],part:null,prog:0,down:0,st:'starved',tm:{busy:0,blocked:0,starved:0,down:0}}));
+ B=Array.from({length:N-1},()=>[]);
+ $('buf').value=buf;$('def').value=def;
+ $('tb').innerHTML=S.map((s,i)=>`<tr><td>${s.name}</td><td><input id="ct${i}" type="number" min="5" max="300" value="${s.ct}" aria-label="${s.name} cycle time"></td><td><input id="mb${i}" type="number" min="5" max="5000" value="${s.mtbf}" aria-label="${s.name} MTBF"></td><td><input id="mr${i}" type="number" min="1" max="240" value="${s.mttr}" aria-label="${s.name} MTTR"></td></tr>`).join('');
+ S.forEach((s,i)=>{
+  $('ct'+i).addEventListener('input',e=>{const v=+e.target.value;if(v>0)s.ct=v});
+  $('mb'+i).addEventListener('input',e=>{const v=+e.target.value;if(v>0)s.mtbf=v});
+  $('mr'+i).addEventListener('input',e=>{const v=+e.target.value;if(v>0)s.mttr=v});
+ });
+ resetStats(true);
+}
+function resetStats(clearLine){
+ t=0;shipped=0;scrap=0;flowSum=0;flowN=0;wipInt=0;hist=[];lastHr=0;lastShip=0;
+ S.forEach(s=>{s.tm={busy:0,blocked:0,starved:0,down:0};if(clearLine){s.part=null;s.prog=0;s.down=0}else if(s.part)s.part.t0=0});
+ if(clearLine)B.forEach(b=>b.length=0);else B.forEach(b=>b.forEach(p=>p.t0=0));
+}
+const wip=()=>S.reduce((a,s)=>a+(s.part?1:0),0)+B.reduce((a,b)=>a+b.length,0);
+
+function step(){
+ t+=DT;
+ for(let i=N-1;i>=0;i--){
+  const s=S[i];
+  if(s.down>0){s.down-=DT;s.tm.down+=DT;s.st='down';continue}
+  if(s.part&&s.prog>=s.ct){
+   if(i===N-1){shipped++;flowSum+=t-s.part.t0;flowN++;s.part=null}
+   else if(i===INSP&&Math.random()*100<def){scrap++;s.part=null}
+   else if(B[i].length<buf){B[i].push(s.part);s.part=null}
+   else{s.tm.blocked+=DT;s.st='blocked';continue}
+  }
+  if(!s.part){
+   if(i===0)s.part={t0:t};
+   else if(B[i-1].length)s.part=B[i-1].shift();
+   else{s.tm.starved+=DT;s.st='starved';continue}
+   s.prog=0;
+  }
+  s.prog+=DT;s.tm.busy+=DT;s.st='busy';
+  if(Math.random()<DT/(s.mtbf*60)){s.down=expo(s.mttr*60);s.st='down'}
+ }
+ wipInt+=wip()*DT;
+ if(t-lastHr>=3600){hist.push(shipped-lastShip);if(hist.length>48)hist.shift();lastShip=shipped;lastHr=t}
+}
+
+/* ---------- canvas ---------- */
+const cv=$('cv'),fig=$('fig'),ctx=cv.getContext('2d'),sw=$('sw');
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+function col(v){sw.style.color=`var(${v})`;return getComputedStyle(sw).color}
+let W=0,H=0,dpr=1,pos=[];
+function layout(){
+ dpr=devicePixelRatio||1;W=fig.clientWidth;
+ const two=W<700;H=two?420:300;fig.style.height=H+'px';
+ cv.width=W*dpr;cv.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);
+ pos=[];
+ if(!two){const gap=(W-60)/N;for(let i=0;i<N;i++)pos.push([30+gap*(i+.5),H*.48])}
+ else{const k=3,gap=(W-40)/k;for(let i=0;i<N;i++){const r=Math.floor(i/k),c=r%2?k-1-(i%k):i%k;pos.push([20+gap*(c+.5),r?H*.72:H*.27])}}
+}
+const ro=new ResizeObserver(layout);ro.observe(fig);
+function rr(x,y,w,h,r){ctx.beginPath();ctx.roundRect?ctx.roundRect(x,y,w,h,r):ctx.rect(x,y,w,h)}
+function draw(real){
+ if(!pos.length)return;
+ const C={ink:col('--ink'),mute:col('--mute'),line:col('--line'),bg:col('--bg'),busy:col('--busy'),blocked:col('--blk'),starved:col('--stv'),down:col('--down'),ok:col('--ok')};
+ ctx.clearRect(0,0,W,H);
+ const sz=Math.max(46,Math.min(84,(W<700?(W-40)/3:(W-60)/N)*.52));
+ // conveyors
+ ctx.lineCap='round';
+ for(let i=0;i<N-1;i++){
+  const [x1,y1]=pos[i],[x2,y2]=pos[i+1];
+  ctx.strokeStyle=C.line;ctx.lineWidth=14;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();
+  ctx.save();ctx.strokeStyle=C.mute;ctx.lineWidth=2;ctx.setLineDash([4,8]);ctx.lineDashOffset=reduce||!running?0:-(real/60)%12;
+  ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();ctx.restore();
+  // queued parts
+  const n=B[i].length,dx=x2-x1,dy=y2-y1,L=Math.hypot(dx,dy),ux=dx/L,uy=dy/L;
+  const show=Math.min(n,8),start=L/2-(show-1)*6;
+  for(let j=0;j<show;j++){const d=start+j*12,px=x1+ux*d,py=y1+uy*d;ctx.fillStyle=C.ink;rr(px-5,py-5,10,10,2);ctx.fill()}
+  const mx=(x1+x2)/2,my=(y1+y2)/2,horiz=Math.abs(dy)<1;
+  ctx.fillStyle=n>=buf?C.blocked:C.mute;ctx.font='600 12px Inter,sans-serif';ctx.textAlign='center';
+  ctx.fillText(`${n}/${buf}`,horiz?mx:mx+26,horiz?my-14:my+4);
+ }
+ // stations
+ S.forEach((s,i)=>{
+  const [x,y]=pos[i],c=C[s.st];
+  ctx.fillStyle='rgba(0,0,0,.08)';rr(x-sz/2+3,y-sz/2+5,sz,sz,10);ctx.fill();
+  ctx.fillStyle=C.bg;rr(x-sz/2,y-sz/2,sz,sz,10);ctx.fill();
+  ctx.lineWidth=3;ctx.strokeStyle=c;rr(x-sz/2,y-sz/2,sz,sz,10);ctx.stroke();
+  ctx.fillStyle=c;rr(x-sz/2,y-sz/2,sz,8,[10,10,0,0]);ctx.fill();
+  if(s.part){
+   const r=sz*.26,p=Math.min(1,s.prog/s.ct);
+   ctx.strokeStyle=C.line;ctx.lineWidth=5;ctx.beginPath();ctx.arc(x,y+3,r,0,Math.PI*2);ctx.stroke();
+   ctx.strokeStyle=c;ctx.beginPath();ctx.arc(x,y+3,r,-Math.PI/2,-Math.PI/2+p*Math.PI*2);ctx.stroke();
+   ctx.fillStyle=C.ink;rr(x-6,y-3,12,12,2);ctx.fill();
+  }
+  if(s.st==='down'){ctx.fillStyle=C.down;ctx.font='700 12px Inter,sans-serif';ctx.textAlign='center';ctx.fillText(Math.ceil(s.down/60)+' min',x,y+sz/2-8)}
+  ctx.fillStyle=C.ink;ctx.font=`600 ${W<500?11:13}px Inter,sans-serif`;ctx.textAlign='center';
+  const words=s.name.split(' ');const lab=W<500&&words.length>1?words:[s.name];
+  lab.forEach((w,k)=>ctx.fillText(w,x,y+sz/2+18+k*14));
+ });
+ // source / sink
+ ctx.fillStyle=C.mute;ctx.font='12px Inter,sans-serif';ctx.textAlign='center';
+ const [fx,fy]=pos[0],[lx,ly]=pos[N-1];
+ ctx.fillText('Raw stock ∞',fx,fy-sz/2-12);
+ ctx.fillStyle=C.ok;ctx.font='600 13px Inter,sans-serif';ctx.fillText(`Shipped ${shipped}`,lx,ly-sz/2-12);
+ if(scrap){ctx.fillStyle=C.down;ctx.font='12px Inter,sans-serif';ctx.fillText(`Scrap ${scrap}`,pos[INSP][0],pos[INSP][1]-sz/2-12)}
+}
+
+/* ---------- stats ---------- */
+const fmt=(x,d=0)=>isFinite(x)?x.toLocaleString(undefined,{maximumFractionDigits:d,minimumFractionDigits:d}):'–';
+function hm(sec){const m=Math.floor(sec/60);return `${Math.floor(m/60)}:${String(m%60).padStart(2,'0')}`}
+function theory(){
+ const y=1-def/100;
+ const rates=S.map((s,i)=>(3600/s.ct)*(s.mtbf/(s.mtbf+s.mttr))*(i>INSP?1:1));
+ let bi=0;rates.forEach((r,i)=>{if(r<rates[bi])bi=i});
+ return {rates,bi,max:rates[bi]*y};
+}
+function stats(){
+ const T=t||1,tp=shipped/T*3600,th=theory();
+ const util=S.map(s=>(s.tm.busy+s.tm.down)/T);
+ let mb=0;util.forEach((u,i)=>{if(u>util[mb])mb=i});
+ const avgW=wipInt/T,flow=flowN?flowSum/flowN:NaN,little=tp>0?avgW/(tp/3600):NaN;
+ const yieldP=shipped+scrap?shipped/(shipped+scrap)*100:100;
+ const K=[
+  ['Throughput',fmt(tp,1),'parts per hour'],
+  ['Line efficiency',fmt(th.max?tp/th.max*100:0,0)+'%',`of ${fmt(th.max,1)}/hr theoretical max`],
+  ['Work in process',fmt(avgW,1),'parts on the line (avg)'],
+  ['Flow time',isFinite(flow)?fmt(flow/60,1)+' min':'–',isFinite(little)?`Little's Law predicts ${fmt(little/60,1)} min`:'raw stock to shipped'],
+  ['First-pass yield',fmt(yieldP,1)+'%',`${shipped} shipped, ${scrap} scrapped`]
+ ];
+ $('kpis').innerHTML=K.map(k=>`<div class="kpi"><div class="l">${k[0]}</div><div class="num">${k[1]}</div><div class="s">${k[2]}</div></div>`).join('');
+ $('clock').textContent='Shift time '+hm(t);
+ $('util').innerHTML=S.map((s,i)=>{const f=k=>(s.tm[k]/T*100).toFixed(1);return `<div class="row"><span class="${i===mb&&t>600?'bn':''}">${s.name}</span><div class="track" title="Working ${f('busy')}%, blocked ${f('blocked')}%, starved ${f('starved')}%, down ${f('down')}%"><span style="width:${f('busy')}%;background:var(--busy)"></span><span style="width:${f('down')}%;background:var(--down)"></span><span style="width:${f('blocked')}%;background:var(--blk)"></span><span style="width:${f('starved')}%;background:var(--stv)"></span></div><span class="pct">${Math.round(util[i]*100)}%</span></div>`}).join('');
+ let msg;
+ if(t<900)msg='Warming up the line… give it a few simulated minutes before reading the numbers.';
+ else{
+  const s=S[mb],tb=S[th.bi],down=s.tm.down/T*100;
+  msg=`<b>Bottleneck: ${s.name}</b>, busy or broken ${Math.round(util[mb]*100)}% of the time. `;
+  msg+=down>8?`It spends ${fmt(down,0)}% of the shift down for repairs, so improving reliability (raise MTBF or cut MTTR) beats speeding it up. `:`Cutting its ${s.ct}s cycle time is the fastest way to raise output; speeding up other stations won't help. `;
+  if(th.bi!==mb)msg+=`Math says ${tb.name} should be the constraint, but variability from breakdowns and buffer size shifts it in practice. `;
+  const blk=S.reduce((a,x)=>a+x.tm.blocked,0)/T/N*100;
+  if(blk>10&&buf<4)msg+=`Stations are blocked ${fmt(blk,0)}% of the time on average: bigger buffers would protect output.`;
+ }
+ $('insight').innerHTML=msg;
+ spark();
+}
+const sp=$('sp'),sfig=$('sfig');
+function spark(){
+ const w=sfig.clientWidth,h=sfig.clientHeight;
+ if(hist.length<2){sp.innerHTML=`<text x="${w/2}" y="${h/2}" text-anchor="middle" fill="var(--mute)" font-size="13">Chart fills in after 2 simulated hours</text>`;return}
+ const mx=Math.max(...hist)*1.15||1,pad=28;
+ const pts=hist.map((v,i)=>`${pad+i*(w-pad-10)/(hist.length-1)},${h-18-(v/mx)*(h-34)}`).join(' ');
+ sp.setAttribute('viewBox',`0 0 ${w} ${h}`);
+ sp.innerHTML=`<line x1="${pad}" x2="${w-10}" y1="${h-18}" y2="${h-18}" stroke="var(--line)"/><text x="4" y="14" fill="var(--mute)" font-size="12">${Math.round(mx/1.15)}</text><text x="4" y="${h-20}" fill="var(--mute)" font-size="12">0</text><polyline points="${pts}" fill="none" stroke="var(--cob)" stroke-width="2.5" stroke-linejoin="round"/>`;
+}
+const sro=new ResizeObserver(spark);sro.observe(sfig);
+
+/* ---------- loop ---------- */
+let prev=performance.now(),acc=0,lastUI=0;
+function frame(now){
+ const el=Math.min(100,now-prev);prev=now;
+ if(running){acc+=el/1000*speed;let n=0;while(acc>=DT&&n<20000){step();acc-=DT;n++}}
+ draw(now);
+ if(now-lastUI>250){stats();lastUI=now}
+ requestAnimationFrame(frame);
+}
+$('play').addEventListener('click',()=>{running=!running;$('play').textContent=running?'Pause':'Play'});
+$('spd').addEventListener('change',e=>speed=+e.target.value);
+$('preset').addEventListener('change',e=>load(e.target.value));
+$('reset').addEventListener('click',()=>resetStats(false));
+$('buf').addEventListener('input',e=>{const v=+e.target.value;if(v>=1)buf=v});
+$('def').addEventListener('input',e=>{const v=+e.target.value;if(v>=0&&v<=100)def=v});
+load('balanced');layout();requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
