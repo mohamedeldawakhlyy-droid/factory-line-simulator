@@ -54,6 +54,20 @@ td input{width:76px;min-height:40px;padding:0 8px;border:1px solid var(--line);b
 .learn h3{font-family:"Space Grotesk";font-size:18px;margin:0 0 4px}
 .learn p{margin:0;color:var(--mute);font-size:15px}
 #sw{position:absolute;visibility:hidden}
+.lead{max-width:75ch;margin:0 0 18px}
+.shop td,.shop th{text-align:center}.shop td:first-child,.shop th:first-child{text-align:left}
+.shop td:first-child small{display:block;color:var(--mute);font-size:12px}
+.shop input[type=checkbox],.lineups input{width:22px;height:22px;min-height:0;accent-color:var(--cob);cursor:pointer}
+.lineups{display:flex;flex-wrap:wrap;gap:12px;margin-top:14px}
+.lineups label{display:flex;gap:10px;align-items:center;padding:10px 14px;border:1px solid var(--line);border-radius:8px;cursor:pointer;font-size:15px}
+.lineups small{display:block;color:var(--mute);font-size:12px}
+.budget{border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.budget .l,.budget .s{font-size:13px;color:var(--mute)}.budget .num{font-size:28px;font-weight:600}
+.meter{height:10px;background:var(--pale);border-radius:5px;overflow:hidden;margin-top:6px}.meter span{display:block;height:100%;width:0;background:var(--cob);transition:width .2s}
+.result{margin-top:14px;padding:16px;border:1px solid var(--line);border-radius:10px}
+.result .big{font-family:"Space Grotesk";font-size:30px;font-weight:600;margin:0 0 4px}
+.result .pass{color:var(--ok)}.result .fail{color:var(--down)}
+.result p{margin:6px 0 0}
 @media(max-width:600px){table{font-size:13px}td input{width:60px}.util .row{grid-template-columns:90px minmax(0,1fr) 42px}.clock{margin-left:0;width:100%}}
 </style>
 </head>
@@ -105,6 +119,21 @@ td input{width:76px;min-height:40px;padding:0 8px;border:1px solid var(--line);b
 <div><h3>Availability</h3><p>Effective rate = (1 / cycle time) × MTBF / (MTBF + MTTR). A fast machine that breaks a lot can be the real bottleneck.</p></div>
 <div><h3>Buffers decouple stations</h3><p>Compare the tiny vs big buffer scenarios: buffers absorb breakdowns and protect output, but raise WIP and flow time.</p></div>
 <div><h3>Little's Law</h3><p>WIP = throughput × flow time. The simulator measures all three, so you can check the law holds on your own line.</p></div>
+</div>
+</div></section>
+<section class="band" id="game"><div class="wrap">
+<h2>Challenge: fix the line</h2>
+<p class="lead">The plant manager gives you <b>$40,000</b> and one goal: average <b>550 good parts per 8-hour shift</b>. Right now this line ships about 425. Buy upgrades, then test your plan over 30 simulated shifts. The cheapest plan that hits the goal wins.</p>
+<div class="grid">
+<div>
+<table class="shop"><thead><tr><th>Station (now)</th><th>Faster tooling<br>cycle −20%, $15k</th><th>Preventive maint.<br>MTBF ×2, $12k</th><th>Repair crew<br>MTTR ÷2, $8k</th></tr></thead><tbody id="shop"></tbody></table>
+<div class="lineups" id="lineups"></div>
+</div>
+<div>
+<div class="budget"><div class="l">Budget spent</div><div class="num" id="spent">$0 / $40,000</div><div class="meter"><span id="meter"></span></div><div class="s" id="bmsg">&nbsp;</div></div>
+<div class="bar"><button class="pri" id="runc">Run 30 shifts</button><button id="watch">Watch it on the line</button><button id="clear">Clear</button></div>
+<div class="result" id="res"><p class="note" style="margin:0">Pick your upgrades, then press <b>Run 30 shifts</b>. Hint: the slowest machine isn't always the real problem.</p></div>
+</div>
 </div>
 </div></section>
 <span id="sw"></span>
@@ -293,6 +322,82 @@ $('preset').addEventListener('change',e=>load(e.target.value));
 $('reset').addEventListener('click',()=>resetStats(false));
 $('buf').addEventListener('input',e=>{const v=+e.target.value;if(v>=1)buf=v});
 $('def').addEventListener('input',e=>{const v=+e.target.value;if(v>=0&&v<=100)def=v});
+/* ---------- challenge mode ---------- */
+const CH={budget:40000,goal:550,reps:30,hrs:8,buf:2,def:4,
+ st:[[40,600,6],[30,45,15],[55,600,6],[40,600,6],[38,900,4],[39,900,4]]};
+const UP=[['tool',15000],['pm',12000],['crew',8000]];
+const LUP=[['bigbuf','Bigger buffers','conveyors hold 5 parts, not 2',10000],['qc','Better inspection camera','defects 4% → 2%',6000]];
+let best=null;
+$('shop').innerHTML=NAMES.map((n,i)=>{const s=CH.st[i];return `<tr><td>${n}<small>${s[0]}s cycle · fails every ~${s[1]} min · ${s[2]} min repair</small></td>`+
+ UP.map(([k])=>`<td><input type="checkbox" class="up" id="u-${k}-${i}" aria-label="${n}: ${k}"></td>`).join('')+'</tr>'}).join('');
+$('lineups').innerHTML=LUP.map(([k,t,d,c])=>`<label><input type="checkbox" class="up" id="u-${k}"><span>${t}, $${c/1000}k<small>${d}</small></span></label>`).join('');
+function plan(){
+ let cost=0;const st=CH.st.map(a=>a.slice());let b=CH.buf,d=CH.def;
+ st.forEach((s,i)=>{
+  if($('u-tool-'+i).checked){cost+=15000;s[0]=+(s[0]*0.8).toFixed(1)}
+  if($('u-pm-'+i).checked){cost+=12000;s[1]*=2}
+  if($('u-crew-'+i).checked){cost+=8000;s[2]/=2}
+ });
+ if($('u-bigbuf').checked){cost+=10000;b=5}
+ if($('u-qc').checked){cost+=6000;d=2}
+ return {cost,st,buf:b,def:d};
+}
+function money(){
+ const c=plan().cost;
+ $('spent').textContent=`$${c.toLocaleString()} / $${CH.budget.toLocaleString()}`;
+ $('meter').style.width=Math.min(100,c/CH.budget*100)+'%';
+}
+document.querySelectorAll('.up').forEach(el=>el.addEventListener('change',e=>{
+ if(plan().cost>CH.budget){e.target.checked=false;$('bmsg').textContent="Over budget. Drop something else first."}
+ else $('bmsg').innerHTML='&nbsp;';
+ money();
+}));
+// one 8-hour shift, no animation. Same rules as the live line above.
+function shift(p,busy){
+ const st=p.st.map(a=>({ct:a[0],mtbf:a[1],mttr:a[2],part:null,prog:0,down:0}));
+ const q=Array.from({length:N-1},()=>[]);let tt=0,out=0;
+ while(tt<CH.hrs*3600){
+  tt+=DT;
+  for(let i=N-1;i>=0;i--){
+   const s=st[i];
+   if(s.down>0){s.down-=DT;busy[i]+=DT;continue}
+   if(s.part&&s.prog>=s.ct){
+    if(i===N-1){out++;s.part=null}
+    else if(i===INSP&&Math.random()*100<p.def)s.part=null;
+    else if(q[i].length<p.buf){q[i].push(s.part);s.part=null}
+    else continue;
+   }
+   if(!s.part){if(i===0)s.part={};else if(q[i-1].length)s.part=q[i-1].shift();else continue;s.prog=0}
+   s.prog+=DT;busy[i]+=DT;
+   if(Math.random()<DT/(s.mtbf*60))s.down=expo(s.mttr*60);
+  }
+ }
+ return out;
+}
+$('runc').addEventListener('click',()=>{
+ $('res').innerHTML='<p class="note" style="margin:0">Running 30 shifts…</p>';
+ setTimeout(()=>{
+  const p=plan(),busy=Array(N).fill(0),r=[];
+  for(let k=0;k<CH.reps;k++)r.push(shift(p,busy));
+  const avg=r.reduce((a,b)=>a+b)/r.length,lo=Math.min(...r),hi=Math.max(...r);
+  const T=CH.reps*CH.hrs*3600,u=busy.map(b=>b/T);let bi=0;u.forEach((x,i)=>{if(x>u[bi])bi=i});
+  const ok=avg>=CH.goal;
+  if(ok&&(best===null||p.cost<best))best=p.cost;
+  let h=`<div class="big ${ok?'pass':'fail'}">${ok?'Goal hit':'Not yet'}: ${Math.round(avg)} parts/shift</div>`;
+  h+=`<p>Goal ${CH.goal}. Across 30 shifts you shipped between ${lo} and ${hi}. Spent $${p.cost.toLocaleString()}.</p>`;
+  h+=`<p><b>Busiest station: ${NAMES[bi]}</b>, working or broken ${Math.round(u[bi]*100)}% of the time. ${ok?'It still limits output if you want to push further.':'That is your constraint right now.'}</p>`;
+  if(ok)h+=`<p>${p.cost<CH.budget?'Can you hit the goal for even less?':'Now try to hit it for less money.'}</p>`;
+  if(best!==null)h+=`<p class="note">Your cheapest passing plan so far: $${best.toLocaleString()}</p>`;
+  $('res').innerHTML=h;
+ },30);
+});
+$('watch').addEventListener('click',()=>{
+ const p=plan();PRE.challenge={buf:p.buf,def:p.def,st:p.st};load('challenge');
+ running=true;$('play').textContent='Pause';fig.scrollIntoView({behavior:'smooth',block:'center'});
+});
+$('clear').addEventListener('click',()=>{document.querySelectorAll('.up').forEach(el=>el.checked=false);$('bmsg').innerHTML='&nbsp;';money()});
+money();
+
 load('balanced');layout();requestAnimationFrame(frame);
 }
 </script>
